@@ -62,6 +62,12 @@ export interface ResolvedClineLaunchConfig {
 	reasoningEffort: RuntimeClineReasoningEffort | null;
 }
 
+export interface ResolveClineLaunchConfigOverrides {
+	providerId?: string | null;
+	modelId?: string | null;
+	reasoningEffort?: RuntimeClineReasoningEffort | null;
+}
+
 export interface AddCustomClineProviderInput {
 	providerId: string;
 	name: string;
@@ -267,6 +273,18 @@ function getSelectedProviderSettings(): SdkProviderSettings | null {
 		getSdkProviderSettings(resolvedProviderId) ??
 		lastUsedSettings ?? {
 			provider: resolvedProviderId,
+		}
+	);
+}
+
+function getProviderSettingsById(providerId: string | null | undefined): SdkProviderSettings | null {
+	const normalizedProviderId = providerId?.trim().toLowerCase() ?? "";
+	if (!normalizedProviderId) {
+		return getSelectedProviderSettings();
+	}
+	return (
+		getSdkProviderSettings(normalizedProviderId) ?? {
+			provider: normalizedProviderId,
 		}
 	);
 }
@@ -510,8 +528,8 @@ export function createClineProviderService() {
 			throw new Error("Failed to fetch Featurebase token.");
 		},
 
-		async resolveLaunchConfig(): Promise<ResolvedClineLaunchConfig> {
-			const selectedSettings = getSelectedProviderSettings();
+		async resolveLaunchConfig(overrides?: ResolveClineLaunchConfigOverrides): Promise<ResolvedClineLaunchConfig> {
+			const selectedSettings = getProviderSettingsById(overrides?.providerId);
 			if (!selectedSettings) {
 				throw new Error(
 					"No native Cline provider is configured. Open Settings, choose a provider, and then start the task again.",
@@ -535,10 +553,13 @@ export function createClineProviderService() {
 				: resolveVisibleApiKey(resolvedSettings);
 			return {
 				providerId: normalizedProviderId,
-				modelId: resolvedSettings.model?.trim() || (await resolveDefaultModelIdForProvider(normalizedProviderId)),
+				modelId:
+					overrides?.modelId?.trim() ||
+					resolvedSettings.model?.trim() ||
+					(await resolveDefaultModelIdForProvider(normalizedProviderId)),
 				apiKey,
 				baseUrl: resolvedSettings.baseUrl?.trim() || null,
-				reasoningEffort: toRuntimeReasoningEffort(resolvedSettings.reasoning?.effort),
+				reasoningEffort: overrides?.reasoningEffort ?? toRuntimeReasoningEffort(resolvedSettings.reasoning?.effort),
 			};
 		},
 

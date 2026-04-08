@@ -224,6 +224,8 @@ export function parseTaskSessionStartRequest(value: unknown): RuntimeTaskSession
 		...parsed,
 		taskId,
 		baseRef,
+		...(parsed.providerId !== undefined ? { providerId: parsed.providerId.trim().toLowerCase() } : {}),
+		...(parsed.modelId !== undefined ? { modelId: parsed.modelId.trim() } : {}),
 	};
 }
 

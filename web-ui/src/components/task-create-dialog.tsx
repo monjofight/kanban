@@ -20,9 +20,11 @@ import { useHotkeys } from "react-hotkeys-hook";
 
 import type { BranchSelectOption } from "@/components/branch-select-dropdown";
 import { BranchSelectDropdown } from "@/components/branch-select-dropdown";
+import { TaskCreateClineModelSection } from "@/components/task-create-cline-model-section";
 import { TaskPromptComposer } from "@/components/task-prompt-composer";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogFooter, DialogHeader } from "@/components/ui/dialog";
+import type { RuntimeAgentId, RuntimeClineProviderSettings, RuntimeClineReasoningEffort } from "@/runtime/types";
 import { LocalStorageKey } from "@/storage/local-storage-store";
 import type { TaskAutoReviewMode, TaskImage } from "@/types";
 import { isMacPlatform, pasteShortcutLabel } from "@/utils/platform";
@@ -115,6 +117,13 @@ export function TaskCreateDialog({
 	branchRef,
 	branchOptions,
 	onBranchRefChange,
+	selectedAgentId,
+	clineProviderSettings,
+	clineProviderId,
+	clineModelId,
+	onClineModelIdChange,
+	clineReasoningEffort,
+	onClineReasoningEffortChange,
 }: {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
@@ -138,6 +147,13 @@ export function TaskCreateDialog({
 	branchRef: string;
 	branchOptions: BranchSelectOption[];
 	onBranchRefChange: (value: string) => void;
+	selectedAgentId: RuntimeAgentId | null;
+	clineProviderSettings: RuntimeClineProviderSettings | null;
+	clineProviderId: string;
+	clineModelId: string;
+	onClineModelIdChange: (value: string) => void;
+	clineReasoningEffort: RuntimeClineReasoningEffort | "";
+	onClineReasoningEffortChange: (value: RuntimeClineReasoningEffort | "") => void;
 }): ReactElement {
 	const [mode, setMode] = useState<"single" | "multi">("single");
 	const [createMore, setCreateMore] = useState(false);
@@ -502,6 +518,18 @@ export function TaskCreateDialog({
 							emptyText="No branches detected"
 						/>
 					</div>
+
+					<TaskCreateClineModelSection
+						open={open}
+						workspaceId={workspaceId}
+						selectedAgentId={selectedAgentId}
+						clineProviderSettings={clineProviderSettings}
+						clineProviderId={clineProviderId}
+						clineModelId={clineModelId}
+						onClineModelIdChange={onClineModelIdChange}
+						clineReasoningEffort={clineReasoningEffort}
+						onClineReasoningEffortChange={onClineReasoningEffortChange}
+					/>
 
 					<div className="flex items-center gap-2 flex-wrap">
 						<label

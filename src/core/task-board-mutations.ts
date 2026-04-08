@@ -3,6 +3,7 @@ import type {
 	RuntimeBoardColumnId,
 	RuntimeBoardData,
 	RuntimeBoardDependency,
+	RuntimeClineReasoningEffort,
 	RuntimeTaskAutoReviewMode,
 	RuntimeTaskImage,
 } from "./api-contract";
@@ -16,6 +17,9 @@ export interface RuntimeCreateTaskInput {
 	autoReviewMode?: RuntimeTaskAutoReviewMode;
 	images?: RuntimeTaskImage[];
 	baseRef: string;
+	clineProviderId?: string;
+	clineModelId?: string;
+	clineReasoningEffort?: RuntimeClineReasoningEffort;
 }
 
 export interface RuntimeUpdateTaskInput {
@@ -25,6 +29,9 @@ export interface RuntimeUpdateTaskInput {
 	autoReviewMode?: RuntimeTaskAutoReviewMode;
 	images?: RuntimeTaskImage[];
 	baseRef: string;
+	clineProviderId?: string;
+	clineModelId?: string;
+	clineReasoningEffort?: RuntimeClineReasoningEffort;
 }
 
 function normalizeTaskAutoReviewMode(value: RuntimeTaskAutoReviewMode | null | undefined): RuntimeTaskAutoReviewMode {
@@ -37,6 +44,35 @@ function normalizeTaskAutoReviewMode(value: RuntimeTaskAutoReviewMode | null | u
 // Copy image metadata so board tasks do not retain caller-owned array or object references.
 function cloneTaskImages(images?: RuntimeTaskImage[]): RuntimeTaskImage[] | undefined {
 	return images && images.length > 0 ? images.map((image) => ({ ...image })) : undefined;
+}
+
+function normalizeTaskClineReasoningEffort(
+	value: RuntimeClineReasoningEffort | null | undefined,
+): RuntimeClineReasoningEffort | undefined {
+	if (value === "low" || value === "medium" || value === "high" || value === "xhigh") {
+		return value;
+	}
+	return undefined;
+}
+
+function normalizeTaskClineConfig(input: {
+	clineProviderId?: string | null;
+	clineModelId?: string | null;
+	clineReasoningEffort?: RuntimeClineReasoningEffort | null;
+}): Pick<RuntimeBoardCard, "clineProviderId" | "clineModelId" | "clineReasoningEffort"> {
+	const clineModelId = input.clineModelId?.trim() ?? "";
+	if (!clineModelId) {
+		return {};
+	}
+
+	const clineProviderId = input.clineProviderId?.trim().toLowerCase() ?? "";
+	const clineReasoningEffort = normalizeTaskClineReasoningEffort(input.clineReasoningEffort);
+
+	return {
+		clineModelId,
+		...(clineProviderId ? { clineProviderId } : {}),
+		...(clineReasoningEffort ? { clineReasoningEffort } : {}),
+	};
 }
 
 export interface RuntimeCreateTaskResult {
@@ -285,6 +321,7 @@ export function addTaskToColumn(
 		autoReviewMode: normalizeTaskAutoReviewMode(input.autoReviewMode),
 		images: cloneTaskImages(input.images),
 		baseRef,
+		...normalizeTaskClineConfig(input),
 		createdAt: now,
 		updatedAt: now,
 	};
@@ -598,6 +635,15 @@ export function updateTask(
 				autoReviewMode: normalizeTaskAutoReviewMode(input.autoReviewMode),
 				images: input.images === undefined ? card.images : cloneTaskImages(input.images),
 				baseRef,
+				...(input.clineModelId === undefined &&
+				input.clineProviderId === undefined &&
+				input.clineReasoningEffort === undefined
+					? {
+							clineProviderId: card.clineProviderId,
+							clineModelId: card.clineModelId,
+							clineReasoningEffort: card.clineReasoningEffort,
+						}
+					: normalizeTaskClineConfig(input)),
 				updatedAt: now,
 			};
 			return updatedTask;

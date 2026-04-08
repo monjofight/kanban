@@ -103,3 +103,33 @@ describe("task images", () => {
 		]);
 	});
 });
+
+describe("task cline model overrides", () => {
+	it("preserves cline model overrides when creating and updating tasks", () => {
+		const created = addTaskToColumn(
+			createBoard(),
+			"backlog",
+			{
+				prompt: "Task with model override",
+				baseRef: "main",
+				clineProviderId: "cline",
+				clineModelId: "openai/gpt-5.4",
+				clineReasoningEffort: "high",
+			},
+			() => "aaaaa111",
+		);
+
+		expect(created.task.clineProviderId).toBe("cline");
+		expect(created.task.clineModelId).toBe("openai/gpt-5.4");
+		expect(created.task.clineReasoningEffort).toBe("high");
+
+		const updated = updateTask(created.board, created.task.id, {
+			prompt: "Updated task",
+			baseRef: "main",
+		});
+
+		expect(updated.task?.clineProviderId).toBe("cline");
+		expect(updated.task?.clineModelId).toBe("openai/gpt-5.4");
+		expect(updated.task?.clineReasoningEffort).toBe("high");
+	});
+});

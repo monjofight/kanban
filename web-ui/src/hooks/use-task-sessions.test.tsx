@@ -229,4 +229,39 @@ describe("useTaskSessions", () => {
 			}),
 		);
 	});
+
+	it("forwards per-task cline model overrides when starting a task", async () => {
+		let latestSnapshot: HookSnapshot | null = null;
+
+		await act(async () => {
+			root.render(
+				<HookHarness
+					onSnapshot={(snapshot) => {
+						latestSnapshot = snapshot;
+					}}
+				/>,
+			);
+		});
+
+		if (latestSnapshot === null) {
+			throw new Error("Expected a hook snapshot.");
+		}
+
+		await act(async () => {
+			await latestSnapshot?.startTaskSession({
+				...createTask(),
+				clineProviderId: "cline",
+				clineModelId: "openai/gpt-5.4",
+				clineReasoningEffort: "high",
+			});
+		});
+
+		expect(startTaskSessionMutateMock).toHaveBeenCalledWith(
+			expect.objectContaining({
+				providerId: "cline",
+				modelId: "openai/gpt-5.4",
+				reasoningEffort: "high",
+			}),
+		);
+	});
 });

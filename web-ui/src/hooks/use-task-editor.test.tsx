@@ -37,6 +37,8 @@ interface HookSnapshot {
 	newTaskPrompt: string;
 	newTaskImages: TaskImage[];
 	newTaskBranchRef: string;
+	newTaskClineModelId: string;
+	newTaskClineReasoningEffort: TaskAutoReviewMode | "" | "low" | "medium" | "high" | "xhigh";
 	editingTaskId: string | null;
 	editTaskPrompt: string;
 	editTaskStartInPlanMode: boolean;
@@ -46,6 +48,8 @@ interface HookSnapshot {
 	handleCreateTasks: (prompts: string[], options?: { keepDialogOpen?: boolean }) => string[];
 	setNewTaskPrompt: (value: string) => void;
 	setNewTaskImages: (value: TaskImage[]) => void;
+	setNewTaskClineModelId: (value: string) => void;
+	setNewTaskClineReasoningEffort: (value: "" | "low" | "medium" | "high" | "xhigh") => void;
 	handleOpenEditTask: (task: BoardCard) => void;
 	handleSaveEditedTask: () => string | null;
 	handleSaveAndStartEditedTask: () => void;
@@ -78,7 +82,19 @@ function HookHarness({
 		currentProjectId: "project-1",
 		createTaskBranchOptions: [{ value: "main", label: "main" }],
 		defaultTaskBranchRef: "main",
-		selectedAgentId: null,
+		selectedAgentId: "cline",
+		currentClineProviderSettings: {
+			providerId: "cline",
+			modelId: "openai/gpt-5.4",
+			baseUrl: null,
+			reasoningEffort: "medium",
+			apiKeyConfigured: true,
+			oauthProvider: "cline",
+			oauthAccessTokenConfigured: true,
+			oauthRefreshTokenConfigured: true,
+			oauthAccountId: "acct-1",
+			oauthExpiresAt: 1,
+		},
 		setSelectedTaskId,
 		queueTaskStartAfterEdit,
 	});
@@ -90,6 +106,8 @@ function HookHarness({
 			newTaskPrompt: editor.newTaskPrompt,
 			newTaskImages: editor.newTaskImages,
 			newTaskBranchRef: editor.newTaskBranchRef,
+			newTaskClineModelId: editor.newTaskClineModelId,
+			newTaskClineReasoningEffort: editor.newTaskClineReasoningEffort,
 			editingTaskId: editor.editingTaskId,
 			editTaskPrompt: editor.editTaskPrompt,
 			editTaskStartInPlanMode: editor.editTaskStartInPlanMode,
@@ -99,6 +117,8 @@ function HookHarness({
 			handleCreateTasks: editor.handleCreateTasks,
 			setNewTaskPrompt: editor.setNewTaskPrompt,
 			setNewTaskImages: editor.setNewTaskImages,
+			setNewTaskClineModelId: editor.setNewTaskClineModelId,
+			setNewTaskClineReasoningEffort: editor.setNewTaskClineReasoningEffort,
 			handleOpenEditTask: editor.handleOpenEditTask,
 			handleSaveEditedTask: editor.handleSaveEditedTask,
 			handleSaveAndStartEditedTask: editor.handleSaveAndStartEditedTask,
@@ -122,10 +142,14 @@ function HookHarness({
 		editor.newTaskPrompt,
 		editor.newTaskImages,
 		editor.newTaskBranchRef,
+		editor.newTaskClineModelId,
+		editor.newTaskClineReasoningEffort,
 		editor.setEditTaskAutoReviewEnabled,
 		editor.setEditTaskAutoReviewMode,
 		editor.setEditTaskPrompt,
 		editor.setNewTaskImages,
+		editor.setNewTaskClineModelId,
+		editor.setNewTaskClineReasoningEffort,
 		editor.setNewTaskPrompt,
 		onSnapshot,
 	]);
@@ -373,5 +397,38 @@ describe("useTaskEditor", () => {
 			],
 		]);
 		expect(requireSnapshot(latestSnapshot).newTaskImages).toEqual([]);
+	});
+
+	it("stores the selected cline model override on created tasks", async () => {
+		let latestSnapshot: HookSnapshot | null = null;
+
+		await act(async () => {
+			root.render(
+				<HookHarness
+					initialBoard={createBoard()}
+					onSnapshot={(snapshot) => {
+						latestSnapshot = snapshot;
+					}}
+				/>,
+			);
+		});
+
+		await act(async () => {
+			requireSnapshot(latestSnapshot).handleOpenCreateTask();
+			requireSnapshot(latestSnapshot).setNewTaskPrompt("Create task with model override");
+			requireSnapshot(latestSnapshot).setNewTaskClineModelId("anthropic/claude-opus-4.6");
+			requireSnapshot(latestSnapshot).setNewTaskClineReasoningEffort("high");
+		});
+
+		await act(async () => {
+			requireSnapshot(latestSnapshot).handleCreateTask();
+		});
+
+		const createdTask = requireSnapshot(latestSnapshot).board.columns[0]?.cards[0];
+		expect(createdTask?.clineProviderId).toBe("cline");
+		expect(createdTask?.clineModelId).toBe("anthropic/claude-opus-4.6");
+		expect(createdTask?.clineReasoningEffort).toBe("high");
+		expect(requireSnapshot(latestSnapshot).newTaskClineModelId).toBe("openai/gpt-5.4");
+		expect(requireSnapshot(latestSnapshot).newTaskClineReasoningEffort).toBe("medium");
 	});
 });

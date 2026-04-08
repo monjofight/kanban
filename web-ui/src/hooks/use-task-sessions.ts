@@ -161,6 +161,9 @@ export function useTaskSessions({ currentProjectId, setSessions }: UseTaskSessio
 					startInPlanMode: options?.resumeFromTrash ? undefined : task.startInPlanMode,
 					resumeFromTrash: options?.resumeFromTrash,
 					baseRef: task.baseRef,
+					providerId: options?.resumeFromTrash ? undefined : task.clineProviderId,
+					modelId: options?.resumeFromTrash ? undefined : task.clineModelId,
+					reasoningEffort: options?.resumeFromTrash ? undefined : task.clineReasoningEffort,
 					cols: geometry.cols,
 					rows: geometry.rows,
 				});

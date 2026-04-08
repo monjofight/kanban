@@ -80,12 +80,18 @@ describe("parseTaskSessionStartRequest", () => {
 			prompt: "",
 			baseRef: "  main  ",
 			resumeFromTrash: true,
+			providerId: "  CLINE  ",
+			modelId: "  openai/gpt-5.4  ",
+			reasoningEffort: "high",
 		});
 		expect(parsed).toEqual({
 			taskId: "task-1",
 			prompt: "",
 			baseRef: "main",
 			resumeFromTrash: true,
+			providerId: "cline",
+			modelId: "openai/gpt-5.4",
+			reasoningEffort: "high",
 		});
 	});
 });

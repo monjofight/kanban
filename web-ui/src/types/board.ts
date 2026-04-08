@@ -1,9 +1,15 @@
-import type { RuntimeBoardColumnId, RuntimeTaskAutoReviewMode, RuntimeTaskImage } from "@/runtime/types";
+import type {
+	RuntimeBoardColumnId,
+	RuntimeClineReasoningEffort,
+	RuntimeTaskAutoReviewMode,
+	RuntimeTaskImage,
+} from "@/runtime/types";
 
 export type BoardColumnId = RuntimeBoardColumnId;
 
 export type TaskAutoReviewMode = RuntimeTaskAutoReviewMode;
 export type TaskImage = RuntimeTaskImage;
+export type TaskClineReasoningEffort = RuntimeClineReasoningEffort;
 
 export const DEFAULT_TASK_AUTO_REVIEW_MODE: TaskAutoReviewMode = "commit";
 
@@ -44,6 +50,9 @@ export interface BoardCard {
 	autoReviewMode?: TaskAutoReviewMode;
 	images?: TaskImage[];
 	baseRef: string;
+	clineProviderId?: string;
+	clineModelId?: string;
+	clineReasoningEffort?: TaskClineReasoningEffort;
 	createdAt: number;
 	updatedAt: number;
 	projectId?: string;

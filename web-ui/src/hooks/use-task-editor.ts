@@ -7,10 +7,11 @@ import {
 	TASK_AUTO_REVIEW_MODE_STORAGE_KEY,
 	TASK_START_IN_PLAN_MODE_STORAGE_KEY,
 } from "@/hooks/app-utils";
-import type { RuntimeAgentId } from "@/runtime/types";
+import { isNativeClineAgentSelected } from "@/runtime/native-agent";
+import type { RuntimeAgentId, RuntimeClineProviderSettings } from "@/runtime/types";
 import { addTaskToColumnWithResult, findCardSelection, updateTask } from "@/state/board-state";
 import { toTelemetrySelectedAgentId, trackTaskCreated } from "@/telemetry/events";
-import type { BoardCard, BoardData, TaskAutoReviewMode, TaskImage } from "@/types";
+import type { BoardCard, BoardData, TaskAutoReviewMode, TaskClineReasoningEffort, TaskImage } from "@/types";
 import { resolveTaskAutoReviewMode } from "@/types";
 import { useBooleanLocalStorageValue, useRawLocalStorageValue } from "@/utils/react-use";
 
@@ -21,6 +22,7 @@ interface UseTaskEditorInput {
 	createTaskBranchOptions: Array<{ value: string; label: string }>;
 	defaultTaskBranchRef: string;
 	selectedAgentId: RuntimeAgentId | null;
+	currentClineProviderSettings?: RuntimeClineProviderSettings | null;
 	setSelectedTaskId: Dispatch<SetStateAction<string | null>>;
 	queueTaskStartAfterEdit?: (taskId: string) => void;
 }
@@ -31,6 +33,30 @@ interface OpenEditTaskOptions {
 
 interface CreateTaskOptions {
 	keepDialogOpen?: boolean;
+}
+
+function getDefaultTaskClineConfig(
+	selectedAgentId: RuntimeAgentId | null,
+	currentClineProviderSettings: RuntimeClineProviderSettings | null | undefined,
+): {
+	clineProviderId: string;
+	clineModelId: string;
+	clineReasoningEffort: TaskClineReasoningEffort | "";
+} {
+	if (!isNativeClineAgentSelected(selectedAgentId)) {
+		return {
+			clineProviderId: "",
+			clineModelId: "",
+			clineReasoningEffort: "",
+		};
+	}
+
+	const settings = currentClineProviderSettings;
+	return {
+		clineProviderId: settings?.providerId ?? settings?.oauthProvider ?? "",
+		clineModelId: settings?.modelId ?? "",
+		clineReasoningEffort: settings?.reasoningEffort ?? "",
+	};
 }
 
 export interface UseTaskEditorResult {
@@ -48,6 +74,11 @@ export interface UseTaskEditorResult {
 	isNewTaskStartInPlanModeDisabled: boolean;
 	newTaskBranchRef: string;
 	setNewTaskBranchRef: Dispatch<SetStateAction<string>>;
+	newTaskClineProviderId: string;
+	newTaskClineModelId: string;
+	setNewTaskClineModelId: Dispatch<SetStateAction<string>>;
+	newTaskClineReasoningEffort: TaskClineReasoningEffort | "";
+	setNewTaskClineReasoningEffort: Dispatch<SetStateAction<TaskClineReasoningEffort | "">>;
 	editingTaskId: string | null;
 	editTaskPrompt: string;
 	setEditTaskPrompt: Dispatch<SetStateAction<string>>;
@@ -80,12 +111,22 @@ export function useTaskEditor({
 	createTaskBranchOptions,
 	defaultTaskBranchRef,
 	selectedAgentId,
+	currentClineProviderSettings,
 	setSelectedTaskId,
 	queueTaskStartAfterEdit,
 }: UseTaskEditorInput): UseTaskEditorResult {
+	const defaultTaskClineConfig = useMemo(
+		() => getDefaultTaskClineConfig(selectedAgentId, currentClineProviderSettings),
+		[currentClineProviderSettings, selectedAgentId],
+	);
 	const [isInlineTaskCreateOpen, setIsInlineTaskCreateOpen] = useState(false);
 	const [newTaskPrompt, setNewTaskPrompt] = useState("");
 	const [newTaskImages, setNewTaskImages] = useState<TaskImage[]>([]);
+	const [newTaskClineProviderId, setNewTaskClineProviderId] = useState(defaultTaskClineConfig.clineProviderId);
+	const [newTaskClineModelId, setNewTaskClineModelId] = useState(defaultTaskClineConfig.clineModelId);
+	const [newTaskClineReasoningEffort, setNewTaskClineReasoningEffort] = useState<TaskClineReasoningEffort | "">(
+		defaultTaskClineConfig.clineReasoningEffort,
+	);
 	const [newTaskStartInPlanMode, setNewTaskStartInPlanMode] = useBooleanLocalStorageValue(
 		TASK_START_IN_PLAN_MODE_STORAGE_KEY,
 		false,
@@ -127,6 +168,15 @@ export function useTaskEditor({
 		}
 		return defaultTaskBranchRef;
 	}, [createTaskBranchOptions, defaultTaskBranchRef, lastCreatedTaskBranchRef]);
+
+	useEffect(() => {
+		if (isInlineTaskCreateOpen) {
+			return;
+		}
+		setNewTaskClineProviderId(defaultTaskClineConfig.clineProviderId);
+		setNewTaskClineModelId(defaultTaskClineConfig.clineModelId);
+		setNewTaskClineReasoningEffort(defaultTaskClineConfig.clineReasoningEffort);
+	}, [defaultTaskClineConfig, isInlineTaskCreateOpen]);
 
 	useEffect(() => {
 		const isCurrentValid = createTaskBranchOptions.some((option) => option.value === newTaskBranchRef);
@@ -190,15 +240,21 @@ export function useTaskEditor({
 		setEditingTaskId(null);
 		setEditTaskPrompt("");
 		setEditTaskImages([]);
+		setNewTaskClineProviderId(defaultTaskClineConfig.clineProviderId);
+		setNewTaskClineModelId(defaultTaskClineConfig.clineModelId);
+		setNewTaskClineReasoningEffort(defaultTaskClineConfig.clineReasoningEffort);
 		setIsInlineTaskCreateOpen(true);
-	}, []);
+	}, [defaultTaskClineConfig]);
 
 	const handleCancelCreateTask = useCallback(() => {
 		setIsInlineTaskCreateOpen(false);
 		setNewTaskPrompt("");
 		setNewTaskImages([]);
+		setNewTaskClineProviderId(defaultTaskClineConfig.clineProviderId);
+		setNewTaskClineModelId(defaultTaskClineConfig.clineModelId);
+		setNewTaskClineReasoningEffort(defaultTaskClineConfig.clineReasoningEffort);
 		setNewTaskBranchRef(resolvedDefaultTaskBranchRef);
-	}, [resolvedDefaultTaskBranchRef]);
+	}, [defaultTaskClineConfig, resolvedDefaultTaskBranchRef]);
 
 	const handleOpenEditTask = useCallback(
 		(task: BoardCard, options?: OpenEditTaskOptions) => {
@@ -300,6 +356,9 @@ export function useTaskEditor({
 				autoReviewMode: newTaskAutoReviewMode,
 				images: newTaskImages,
 				baseRef,
+				clineProviderId: newTaskClineProviderId,
+				clineModelId: newTaskClineModelId,
+				clineReasoningEffort: newTaskClineReasoningEffort || undefined,
 			});
 			setBoard(created.board);
 			trackTaskCreated({
@@ -316,6 +375,9 @@ export function useTaskEditor({
 			}
 			setNewTaskPrompt("");
 			setNewTaskImages([]);
+			setNewTaskClineProviderId(defaultTaskClineConfig.clineProviderId);
+			setNewTaskClineModelId(defaultTaskClineConfig.clineModelId);
+			setNewTaskClineReasoningEffort(defaultTaskClineConfig.clineReasoningEffort);
 			setNewTaskBranchRef(baseRef);
 			if (!options?.keepDialogOpen) {
 				setIsInlineTaskCreateOpen(false);
@@ -328,9 +390,13 @@ export function useTaskEditor({
 			newTaskAutoReviewEnabled,
 			newTaskAutoReviewMode,
 			newTaskBranchRef,
+			newTaskClineModelId,
+			newTaskClineProviderId,
+			newTaskClineReasoningEffort,
 			newTaskImages,
 			newTaskPrompt,
 			newTaskStartInPlanMode,
+			defaultTaskClineConfig,
 			resolvedDefaultTaskBranchRef,
 			selectedAgentId,
 			setBoard,
@@ -357,6 +423,9 @@ export function useTaskEditor({
 					autoReviewMode: newTaskAutoReviewMode,
 					images: newTaskImages,
 					baseRef,
+					clineProviderId: newTaskClineProviderId,
+					clineModelId: newTaskClineModelId,
+					clineReasoningEffort: newTaskClineReasoningEffort || undefined,
 				});
 				updatedBoard = created.board;
 				createdTaskIds.push(created.task.id);
@@ -378,6 +447,9 @@ export function useTaskEditor({
 			}
 			setNewTaskPrompt("");
 			setNewTaskImages([]);
+			setNewTaskClineProviderId(defaultTaskClineConfig.clineProviderId);
+			setNewTaskClineModelId(defaultTaskClineConfig.clineModelId);
+			setNewTaskClineReasoningEffort(defaultTaskClineConfig.clineReasoningEffort);
 			setNewTaskBranchRef(baseRef);
 			if (!options?.keepDialogOpen) {
 				setIsInlineTaskCreateOpen(false);
@@ -390,8 +462,12 @@ export function useTaskEditor({
 			newTaskAutoReviewEnabled,
 			newTaskAutoReviewMode,
 			newTaskBranchRef,
+			newTaskClineModelId,
+			newTaskClineProviderId,
+			newTaskClineReasoningEffort,
 			newTaskImages,
 			newTaskStartInPlanMode,
+			defaultTaskClineConfig,
 			resolvedDefaultTaskBranchRef,
 			selectedAgentId,
 			setBoard,
@@ -408,7 +484,10 @@ export function useTaskEditor({
 		setEditTaskImages([]);
 		setEditTaskBranchRef("");
 		setNewTaskImages([]);
-	}, []);
+		setNewTaskClineProviderId(defaultTaskClineConfig.clineProviderId);
+		setNewTaskClineModelId(defaultTaskClineConfig.clineModelId);
+		setNewTaskClineReasoningEffort(defaultTaskClineConfig.clineReasoningEffort);
+	}, [defaultTaskClineConfig]);
 
 	return {
 		isInlineTaskCreateOpen,
@@ -425,6 +504,11 @@ export function useTaskEditor({
 		isNewTaskStartInPlanModeDisabled,
 		newTaskBranchRef,
 		setNewTaskBranchRef,
+		newTaskClineProviderId,
+		newTaskClineModelId,
+		setNewTaskClineModelId,
+		newTaskClineReasoningEffort,
+		setNewTaskClineReasoningEffort,
 		editingTaskId,
 		editTaskPrompt,
 		setEditTaskPrompt,

@@ -358,6 +358,11 @@ export default function App(): ReactElement {
 		isNewTaskStartInPlanModeDisabled,
 		newTaskBranchRef,
 		setNewTaskBranchRef,
+		newTaskClineProviderId,
+		newTaskClineModelId,
+		setNewTaskClineModelId,
+		newTaskClineReasoningEffort,
+		setNewTaskClineReasoningEffort,
 		editingTaskId,
 		editTaskPrompt,
 		setEditTaskPrompt,
@@ -388,6 +393,7 @@ export default function App(): ReactElement {
 		createTaskBranchOptions,
 		defaultTaskBranchRef,
 		selectedAgentId: runtimeProjectConfig?.selectedAgentId ?? null,
+		currentClineProviderSettings: runtimeProjectConfig?.clineProviderSettings ?? null,
 		setSelectedTaskId,
 		queueTaskStartAfterEdit,
 	});
@@ -1267,6 +1273,13 @@ export default function App(): ReactElement {
 					branchRef={newTaskBranchRef}
 					branchOptions={createTaskBranchOptions}
 					onBranchRefChange={setNewTaskBranchRef}
+					selectedAgentId={runtimeProjectConfig?.selectedAgentId ?? null}
+					clineProviderSettings={runtimeProjectConfig?.clineProviderSettings ?? null}
+					clineProviderId={newTaskClineProviderId}
+					clineModelId={newTaskClineModelId}
+					onClineModelIdChange={setNewTaskClineModelId}
+					clineReasoningEffort={newTaskClineReasoningEffort}
+					onClineReasoningEffortChange={setNewTaskClineReasoningEffort}
 				/>
 				<ClearTrashDialog
 					open={isClearTrashDialogOpen}

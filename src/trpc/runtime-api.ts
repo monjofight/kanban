@@ -184,7 +184,11 @@ export function createRuntimeApi(deps: CreateRuntimeApiDependencies): RuntimeTrp
 				}
 
 				if (useClinePath) {
-					const clineLaunchConfig = await clineProviderService.resolveLaunchConfig();
+					const clineLaunchConfig = await clineProviderService.resolveLaunchConfig({
+						providerId: body.providerId,
+						modelId: body.modelId,
+						reasoningEffort: body.reasoningEffort,
+					});
 					const clineTaskSessionService = await deps.getScopedClineTaskSessionService(workspaceScope);
 					const summary = await clineTaskSessionService.startTaskSession({
 						taskId: body.taskId,

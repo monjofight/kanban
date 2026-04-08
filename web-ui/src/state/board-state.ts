@@ -14,6 +14,7 @@ import {
 	DEFAULT_TASK_AUTO_REVIEW_MODE,
 	resolveTaskAutoReviewMode,
 	type TaskAutoReviewMode,
+	type TaskClineReasoningEffort,
 	type TaskImage,
 } from "@/types";
 
@@ -24,6 +25,9 @@ export interface TaskDraft {
 	autoReviewMode?: TaskAutoReviewMode;
 	images?: TaskImage[];
 	baseRef: string;
+	clineProviderId?: string;
+	clineModelId?: string;
+	clineReasoningEffort?: TaskClineReasoningEffort;
 }
 
 export interface TaskMoveEvent {
@@ -92,6 +96,13 @@ function normalizeTaskImages(rawImages: unknown): TaskImage[] | undefined {
 	return images.length > 0 ? images : undefined;
 }
 
+function normalizeTaskClineReasoningEffort(rawValue: unknown): TaskClineReasoningEffort | undefined {
+	if (rawValue === "low" || rawValue === "medium" || rawValue === "high" || rawValue === "xhigh") {
+		return rawValue;
+	}
+	return undefined;
+}
+
 function normalizeCard(rawCard: unknown): BoardCard | null {
 	if (!rawCard || typeof rawCard !== "object") {
 		return null;
@@ -105,6 +116,9 @@ function normalizeCard(rawCard: unknown): BoardCard | null {
 		autoReviewMode?: unknown;
 		images?: unknown;
 		baseRef?: unknown;
+		clineProviderId?: unknown;
+		clineModelId?: unknown;
+		clineReasoningEffort?: unknown;
 		createdAt?: unknown;
 		updatedAt?: unknown;
 	};
@@ -129,6 +143,15 @@ function normalizeCard(rawCard: unknown): BoardCard | null {
 		),
 		images: normalizeTaskImages(card.images),
 		baseRef,
+		...(typeof card.clineProviderId === "string" && card.clineProviderId.trim().length > 0
+			? { clineProviderId: card.clineProviderId.trim().toLowerCase() }
+			: {}),
+		...(typeof card.clineModelId === "string" && card.clineModelId.trim().length > 0
+			? { clineModelId: card.clineModelId.trim() }
+			: {}),
+		...(normalizeTaskClineReasoningEffort(card.clineReasoningEffort)
+			? { clineReasoningEffort: normalizeTaskClineReasoningEffort(card.clineReasoningEffort) }
+			: {}),
 		createdAt: typeof card.createdAt === "number" ? card.createdAt : now,
 		updatedAt: typeof card.updatedAt === "number" ? card.updatedAt : now,
 	};
@@ -274,6 +297,9 @@ export function addTaskToColumnWithResult(
 			autoReviewMode: draft.autoReviewMode,
 			images: draft.images,
 			baseRef: draft.baseRef,
+			clineProviderId: draft.clineProviderId,
+			clineModelId: draft.clineModelId,
+			clineReasoningEffort: draft.clineReasoningEffort,
 		},
 		createBrowserUuid,
 	);
@@ -468,6 +494,9 @@ export function updateTask(board: BoardData, taskId: string, draft: TaskDraft): 
 							? draft.images.map((image) => ({ ...image }))
 							: undefined,
 				baseRef,
+				clineProviderId: draft.clineProviderId ?? card.clineProviderId,
+				clineModelId: draft.clineModelId ?? card.clineModelId,
+				clineReasoningEffort: draft.clineReasoningEffort ?? card.clineReasoningEffort,
 				updatedAt: Date.now(),
 			};
 		});

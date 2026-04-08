@@ -513,6 +513,89 @@ describe("createRuntimeApi startTaskSession", () => {
 		expect(terminalManager.startTaskSession).not.toHaveBeenCalled();
 	});
 
+	it("uses per-task cline launch overrides when provided", async () => {
+		taskWorktreeMocks.resolveTaskCwd.mockResolvedValue("/tmp/existing-worktree");
+		agentRegistryMocks.resolveAgentCommand.mockReturnValue(null);
+		oauthMocks.getLastUsedProviderSettings.mockReturnValue({
+			provider: "cline",
+			model: "openai/gpt-5.4",
+			auth: {
+				accessToken: "oauth-access",
+				refreshToken: "oauth-refresh",
+				accountId: "acct-1",
+				expiresAt: 1_700_000_000_000,
+			},
+		});
+		oauthMocks.getProviderSettings.mockImplementation((providerId: string) => {
+			if (providerId === "cline") {
+				return {
+					provider: "cline",
+					model: "openai/gpt-5.4",
+					auth: {
+						accessToken: "oauth-access",
+						refreshToken: "oauth-refresh",
+						accountId: "acct-1",
+						expiresAt: 1_700_000_000_000,
+					},
+				};
+			}
+			if (providerId === "anthropic") {
+				return {
+					provider: "anthropic",
+					model: "anthropic/claude-sonnet-4.6",
+					apiKey: "anthropic-api-key",
+				};
+			}
+			return undefined;
+		});
+
+		const terminalManager = {
+			startTaskSession: vi.fn(async () => createSummary()),
+			applyTurnCheckpoint: vi.fn(),
+		};
+		const clineTaskSessionService = createClineTaskSessionServiceMock();
+		clineTaskSessionService.startTaskSession.mockResolvedValue(createSummary({ agentId: "cline", pid: null }));
+
+		const api = createRuntimeApi({
+			getActiveWorkspaceId: vi.fn(() => "workspace-1"),
+			loadScopedRuntimeConfig: vi.fn(async () => {
+				const runtimeConfigState = createRuntimeConfigState();
+				runtimeConfigState.selectedAgentId = "cline";
+				return runtimeConfigState;
+			}),
+			setActiveRuntimeConfig: vi.fn(),
+			getScopedTerminalManager: vi.fn(async () => terminalManager as never),
+			getScopedClineTaskSessionService: vi.fn(async () => clineTaskSessionService as never),
+			resolveInteractiveShellCommand: vi.fn(),
+			runCommand: vi.fn(),
+		});
+
+		const response = await api.startTaskSession(
+			{
+				workspaceId: "workspace-1",
+				workspacePath: "/tmp/repo",
+			},
+			{
+				taskId: "task-1",
+				baseRef: "main",
+				prompt: "Continue task",
+				providerId: "anthropic",
+				modelId: "anthropic/claude-opus-4.6",
+				reasoningEffort: "high",
+			},
+		);
+
+		expect(response.ok).toBe(true);
+		expect(clineTaskSessionService.startTaskSession).toHaveBeenCalledWith(
+			expect.objectContaining({
+				providerId: "anthropic",
+				modelId: "anthropic/claude-opus-4.6",
+				apiKey: "anthropic-api-key",
+				reasoningEffort: "high",
+			}),
+		);
+	});
+
 	it("uses saved cline settings even when no last-used provider is recorded", async () => {
 		taskWorktreeMocks.resolveTaskCwd.mockResolvedValue("/tmp/existing-worktree");
 		agentRegistryMocks.resolveAgentCommand.mockReturnValue(null);
